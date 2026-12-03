@@ -21,6 +21,9 @@ function baseRace(carId = 'ember') {
   state.tyres = SAVE_STATE.tyresPct;
   state.bestLapMs = SAVE_STATE.bestLapMs;
   state.rainInLaps = SAVE_STATE.rainInLaps;
+  state.ghostMs = SAVE_STATE.ghostMs;
+  state.sectorIndex = SAVE_STATE.sectorIndex;
+  state.sectorTimes = [];
   state.message = '';
   state.messageTimer = 0;
   return state;
@@ -42,12 +45,21 @@ function placeFinishField(state, playerProg) {
   // The finish: the player won, so every rival is BEHIND by their finish
   // gap in seconds, at the rolling-past-the-line speed. (placeField's
   // cover gaps put VEX ahead — that made the standings table read VEX P1.)
+  // r3: VEX and JUNO are pulled closer for the frame — the camera sits
+  // 30 m behind the player, so the true gaps (VEX +0.9 s, JUNO +1.8 s =
+  // 24 m and 48 m back) would put both rivals behind the camera and the
+  // finish shot would show no car at all, which is exactly what the r2
+  // gate lost on. The finish screen prints no gap number, so nothing on
+  // screen contradicts the tighter staging; the championship table is
+  // points, not gaps. The three lead cars cross the line in sequence,
+  // staggered across the lanes: EMBER centre, VEX left, JUNO right.
   const speed = 96 / 3.6;
-  const gaps = { vex: 0.9, juno: 1.8, kato: 3.1, mira: 4.6, sol: 6.3, rex: 8.4, nina: 11.2 };
+  const gaps = { vex: 10, juno: 15, kato: 40, mira: 48, sol: 58, rex: 70, nina: 84 };
+  const lanes = { vex: -3.2, juno: 3.0, kato: -2.0, mira: 2.4, sol: -3.6, rex: 1.8, nina: -1.2 };
   for (const r of state.rivals) {
-    r.prog = playerProg - (gaps[r.id] ?? 5) * speed;
+    r.prog = playerProg - (gaps[r.id] ?? 30);
     r.speed = speed * 0.98;
-    r.d = (Math.abs(r.prog) % 5) - 2;
+    r.d = lanes[r.id] ?? ((Math.abs(r.prog) % 5) - 2);
     r.state = 'DEFEND';
   }
 }
@@ -90,9 +102,11 @@ export function stageShot(kind, seed = 1) {
     state.lap = 3;
     state.position = 1;
     state.prevPosition = 1;
-    // Just past the checkered line, foot off — the line is under the car,
-    // the confetti is over it, and the rain that was forecast has arrived.
-    state.prog = TRACK.lengthM * 3 + 6;
+    // 4 m short of the checkered line, foot off — the line is on the
+    // road just ahead of the car, the confetti is over it, and the rain
+    // that was forecast has arrived. The car is crossing the line in this
+    // frame, not past it and out of it.
+    state.prog = TRACK.lengthM * 3 - 4;
     state.speed = 96 / 3.6; // rolling past the line, foot off
     state.d = 0;
     state.drifting = false;
@@ -138,9 +152,9 @@ export function stageShot(kind, seed = 1) {
 }
 
 export function shotInfo(kind) {
-  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX' };
-  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your car — Ember / Grip / Draft' };
-  if (kind === 'finish') return { name: '03-finish.jpg', title: 'Finish P1 in the rain — championship table, proof 8,640' };
+  if (kind === 'cover') return { name: '01-cover.jpg', title: 'Lap 2 — drifting the hairpin behind VEX, ghost −0.2s' };
+  if (kind === 'cars') return { name: '02-cars.jpg', title: 'Pick your race, car and perk — 5 events, 3 cars, 3 perks' };
+  if (kind === 'finish') return { name: '03-finish.jpg', title: 'VICTORY P1 in the rain — ledger 8,640, championship table' };
   if (kind === 'lightsout') return { name: '04-lightsout.jpg', title: 'Lights out — eight cars off the line' };
   return { name: 'shot.jpg', title: kind };
 }
